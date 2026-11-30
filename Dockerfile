@@ -1,6 +1,6 @@
 # check=skip=InvalidDefaultArgInFrom
 
-# BASE_IMAGE is required and comes from .base-image.
+# BASE_IMAGE is required and comes from .base-image/Dockerfile.
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
 

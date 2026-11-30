@@ -2,7 +2,7 @@
 
 ## Overview
 
-Run Ansible ad hoc commands and playbooks in a Debian 13 (Trixie) container. The image uses Debian's Ansible package and its bundled collections, including `ansible.posix` and `community.general`.
+Run Ansible ad hoc commands and playbooks in a Debian slim container. The image uses Debian's Ansible package and its bundled collections, including `ansible.posix` and `community.general`.
 
 ## Image
 
@@ -33,10 +33,15 @@ docker run --rm -v "$PWD:/work" -w /work \
 
 Scheduled builds run about once a week.
 
+See the [published tags](https://github.com/users/longkey1/packages/container/package/ansible) for current versions and the [build history](https://github.com/longkey1/docker-ansible/actions/workflows/build_branches.yml) for update results.
+
+
+Dependabot opens pull requests for Debian major updates. Successful builds and smoke tests on amd64 and arm64 enable automatic merging.
+
 ## Local build
 
-The Debian base image is set in `.base-image`.
+The Debian base image is set in `.base-image/Dockerfile`.
 
 ```sh
-docker build --build-arg BASE_IMAGE="$(cat .base-image)" -t ansible .
+docker build --build-arg BASE_IMAGE="$(sed -n 's/^FROM //p' .base-image/Dockerfile)" -t ansible .
 ```

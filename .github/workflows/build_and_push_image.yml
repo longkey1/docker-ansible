@@ -5,6 +5,7 @@ on:
     branches-ignore:
       - master
       - 'build/**'
+      - 'dependabot/**'
 
   workflow_call:
     inputs:
@@ -33,7 +34,7 @@ jobs:
       - name: Read base image
         id: base
         run: |
-          image=$(cat .base-image)
+          image=$(sed -n 's/^FROM //p' .base-image/Dockerfile)
           test -n "$image"
           printf 'image=%s\n' "$image" >> "$GITHUB_OUTPUT"
 

@@ -1,0 +1,46 @@
+name: Merge tested Debian updates
+
+on:
+  workflow_run:
+    workflows: [Check Docker build]
+    types: [completed]
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/docker/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge verified Debian base pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          prs=$(gh api --method GET "repos/$REPOSITORY/pulls" \
+            -f state=open -f base=master -f head="${REPOSITORY%%/*}:$HEAD_BRANCH")
+          number=$(jq -r --arg sha "$HEAD_SHA" '
+            .[] | select(.user.login == "dependabot[bot]" and .head.sha == $sha) | .number
+          ' <<< "$prs")
+          if [[ -z "$number" ]]; then exit 0; fi
+
+          files=$(gh api --paginate --slurp "repos/$REPOSITORY/pulls/$number/files?per_page=100")
+          jq -e '[.[][] | [.filename, .status]] == [[".base-image/Dockerfile", "modified"]]' \
+            <<< "$files" >/dev/null
+
+          base=$(gh api --method GET "repos/$REPOSITORY/contents/.base-image/Dockerfile" \
+            -f ref="$HEAD_SHA" --jq .content | base64 --decode)
+          if [[ ! "$base" =~ ^FROM\ debian:[0-9]+-slim$ ]]; then
+            echo "Debian update needs manual review: expected a major-version slim tag" >&2
+            exit 1
+          fi
+
+          gh pr merge "$number" -R "$REPOSITORY" --merge --auto --match-head-commit "$HEAD_SHA"
