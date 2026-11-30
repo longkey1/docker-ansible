@@ -35,7 +35,7 @@ jobs:
         run: |
           {
             echo 'build-args<<EOF'
-            printf 'BASE_IMAGE=%s\n' "$(cat .base-image)"
+            printf 'BASE_IMAGE=%s\n' "$(sed -n 's/^FROM //p' .base-image/Dockerfile)"
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
 
