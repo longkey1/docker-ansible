@@ -42,11 +42,43 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
+      - name: Build and push by digest
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:${{ inputs.tag || github.ref_name }}
+          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
+
+      - name: Publish image tags
+        shell: bash
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
+          IMAGE_TAG: ${{ inputs.tag || github.ref_name }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          source="$IMAGE@$DIGEST"
+          tags=(--tag "$IMAGE:$IMAGE_TAG")
+
+          image_version() {
+            local package
+            package=$(docker run --rm --platform "$1" --entrypoint dpkg-query "$source" -W '-f=${Version}' ansible)
+            if [[ "$package" =~ ^([0-9]+:)?([0-9]+[.][0-9]+[.][0-9]+)([-+~].*)?$ ]]; then
+              printf '%s\n' "${BASH_REMATCH[2]}"
+            else
+              echo "Unexpected ansible package version: $package" >&2
+              return 1
+            fi
+          }
+
+          if [[ "$IMAGE_TAG" == latest ]]; then
+            version=$(image_version linux/amd64)
+            arm64_version=$(image_version linux/arm64)
+            if [[ "$version" != "$arm64_version" ]]; then
+              echo "Version differs by architecture ($version and $arm64_version)" >&2
+              exit 1
+            fi
+            tags+=(--tag "$IMAGE:$version")
+          fi
+
+          docker buildx imagetools create "${tags[@]}" "$source"
