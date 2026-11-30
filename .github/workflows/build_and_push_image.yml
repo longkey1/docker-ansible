@@ -4,6 +4,7 @@ on:
   push:
     branches-ignore:
       - master
+      - 'build/**'
 
   workflow_call:
     inputs:
@@ -29,6 +30,13 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
 
+      - name: Read base image
+        id: base
+        run: |
+          image=$(cat .base-image)
+          test -n "$image"
+          printf 'image=%s\n' "$image" >> "$GITHUB_OUTPUT"
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
 
@@ -48,6 +56,9 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
+          pull: true
+          build-args: |
+            BASE_IMAGE=${{ steps.base.outputs.image }}
           outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
 
       - name: Publish image tags
