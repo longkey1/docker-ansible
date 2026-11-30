@@ -33,13 +33,23 @@ jobs:
           if [[ -z "$number" ]]; then exit 0; fi
 
           files=$(gh api --paginate --slurp "repos/$REPOSITORY/pulls/$number/files?per_page=100")
-          jq -e '[.[][] | [.filename, .status]] == [[".base-image/Dockerfile", "modified"]]' \
+          jq -e '[.[][] | [.filename, .status]] == [["Dockerfile", "modified"]]' \
             <<< "$files" >/dev/null
 
-          base=$(gh api --method GET "repos/$REPOSITORY/contents/.base-image/Dockerfile" \
-            -f ref="$HEAD_SHA" --jq .content | base64 --decode)
-          if [[ ! "$base" =~ ^FROM\ debian:[0-9]+-slim$ ]]; then
-            echo "Debian update needs manual review: expected a major-version slim tag" >&2
+          base_sha=$(jq -er --argjson number "$number" '.[] | select(.number == $number) | .base.sha' <<< "$prs")
+          gh api --method GET "repos/$REPOSITORY/contents/Dockerfile" \
+            -f ref="$base_sha" --jq .content | base64 --decode > base.Dockerfile
+          gh api --method GET "repos/$REPOSITORY/contents/Dockerfile" \
+            -f ref="$HEAD_SHA" --jq .content | base64 --decode > head.Dockerfile
+
+          tag_pattern='^FROM debian:[0-9]+-slim( AS [A-Za-z0-9_-]+)?$'
+          if [[ $(grep -Ec "$tag_pattern" base.Dockerfile) != 1 ||
+                $(grep -Ec "$tag_pattern" head.Dockerfile) != 1 ]] ||
+             cmp -s base.Dockerfile head.Dockerfile ||
+             ! cmp -s \
+               <(sed -E "/$tag_pattern/s/^FROM debian:[0-9]+-slim/FROM debian:MAJOR-slim/" base.Dockerfile) \
+               <(sed -E "/$tag_pattern/s/^FROM debian:[0-9]+-slim/FROM debian:MAJOR-slim/" head.Dockerfile); then
+            echo "Debian update needs manual review: expected only the Debian slim major tag to change" >&2
             exit 1
           fi
 
