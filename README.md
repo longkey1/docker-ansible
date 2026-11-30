@@ -2,7 +2,7 @@
 
 ## Overview
 
-Run Ansible ad hoc commands and playbooks in a Debian-based container.
+Run Ansible ad hoc commands and playbooks in a Debian 13 (Trixie) container. The image uses Debian's Ansible package and its bundled collections, including `ansible.posix` and `community.general`.
 
 ## Image
 
@@ -32,3 +32,11 @@ docker run --rm -v "$PWD:/work" -w /work \
 - `X.Y.Z` matches the installed Ansible distribution package version. The `ansible --version` command reports the ansible-core version.
 
 Scheduled builds run about once a week.
+
+## Local build
+
+The Debian base image is set in `.base-image`.
+
+```sh
+docker build --build-arg BASE_IMAGE="$(cat .base-image)" -t ansible .
+```

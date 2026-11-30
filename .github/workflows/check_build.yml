@@ -1,0 +1,63 @@
+name: Check Docker build
+
+on:
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-image-build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Read build arguments
+        id: args
+        run: |
+          {
+            echo 'build-args<<EOF'
+            printf 'BASE_IMAGE=%s\n' "$(cat .base-image)"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          build-args: ${{ steps.args.outputs.build-args }}
+          pull: true
+          load: true
+          tags: image-under-test
+          cache-from: type=gha,scope=pr-build-${{ matrix.arch }}
+          cache-to: type=gha,scope=pr-build-${{ matrix.arch }},mode=max,ignore-error=true
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          docker run --rm image-under-test ansible localhost -i localhost, -c local \
+            -m ansible.builtin.ping -e ansible_python_interpreter=/usr/bin/python3
+          docker run --rm image-under-test ansible-doc -t module \
+            ansible.posix.authorized_key community.general.ini_file >/dev/null
