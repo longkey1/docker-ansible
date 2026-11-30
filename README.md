@@ -6,4 +6,4 @@ The image is rebuilt every Sunday at 00:00 JST. The workflow publishes `latest` 
 
 ---
 
-auto updated: 2026-11-30T09:14:20+09:00
+auto updated: 2026-11-30T09:50:47+09:00
