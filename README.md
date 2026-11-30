@@ -31,4 +31,4 @@ docker run --rm -v "$PWD:/work" -w /work \
 - `latest` is the current image.
 - `X.Y.Z` matches the installed Ansible distribution package version. The `ansible --version` command reports the ansible-core version.
 
-Scheduled builds run every Sunday at 00:00 JST.
+Scheduled builds run about once a week.
