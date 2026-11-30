@@ -31,12 +31,19 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
 
-      - name: Read base image
+      - name: Read base image for older build refs
         id: base
+        shell: bash
         run: |
-          image=$(sed -n 's/^FROM //p' .base-image/Dockerfile)
+          if [[ -f .base-image/Dockerfile ]]; then
+            image=$(sed -n 's/^FROM //p' .base-image/Dockerfile)
+          elif [[ -f .base-image ]]; then
+            image=$(cat .base-image)
+          else
+            exit 0
+          fi
           test -n "$image"
-          printf 'image=%s\n' "$image" >> "$GITHUB_OUTPUT"
+          printf 'build-args=BASE_IMAGE=%s\n' "$image" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -58,8 +65,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           pull: true
-          build-args: |
-            BASE_IMAGE=${{ steps.base.outputs.image }}
+          build-args: ${{ steps.base.outputs.build-args }}
           outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
 
       - name: Publish image tags

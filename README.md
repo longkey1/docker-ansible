@@ -40,8 +40,8 @@ Dependabot opens pull requests for Debian major updates. Successful builds and s
 
 ## Local build
 
-The Debian base image is set in `.base-image/Dockerfile`.
+The Debian base image is set in `Dockerfile`.
 
 ```sh
-docker build --build-arg BASE_IMAGE="$(sed -n 's/^FROM //p' .base-image/Dockerfile)" -t ansible .
+docker build -t ansible .
 ```
